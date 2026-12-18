@@ -41,6 +41,7 @@ EMBEDDINGS_MODEL_SETTING = os.getenv("Embeddings_model", "LOCAL").strip().upper(
 
 db_host = os.getenv("SQL_SERVER_HOST", "localhost")
 db_port = os.getenv("SQL_SERVER_PORT", "1433")
+db_database = os.getenv("SQL_SERVER_DATABASE", "ColdChainLogistics")
 db_user = os.getenv("SQL_AGENT_USER", "USR_FDE_RO")
 db_password = os.getenv("SQL_AGENT_PASSWORD")
 
@@ -86,7 +87,7 @@ def query_telemetry_db(sql_query: str) -> str:
     connection_string = (
             f"DRIVER={{ODBC Driver 18 for SQL Server}};"
             f"SERVER={db_host},{db_port};"
-            f"DATABASE=master;"
+            f"DATABASE={db_database};"
             f"UID={db_user};"
             f"PWD={db_password};"
             f"Encrypt=no;"
