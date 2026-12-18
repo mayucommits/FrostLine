@@ -27,6 +27,7 @@ from src.orchestrator import fde_agent
 
 db_host = os.getenv("SQL_SERVER_HOST", "localhost")
 db_port = os.getenv("SQL_SERVER_PORT", "1433")
+db_name = os.getenv("SQL_SERVER_DATABASE", "ColdChainLogistics")
 db_user = os.getenv("SQL_AGENT_USER", "USR_FDE_RO")
 db_password = os.getenv("SQL_AGENT_PASSWORD")
 
@@ -34,7 +35,7 @@ db_password = os.getenv("SQL_AGENT_PASSWORD")
 connection_string = (
     f"DRIVER={{ODBC Driver 18 for SQL Server}};"
     f"SERVER={db_host},{db_port};"
-    f"DATABASE=master;"
+    f"DATABASE={db_name};"
     f"UID={db_user};"
     f"PWD={db_password};"
     f"Encrypt=no;"
@@ -65,7 +66,7 @@ def write_audit_log(session_id, node_name, tool_name, content):
 # 3. PAGE CONFIGURATION & ENTERPRISE THEME
 
 st.set_page_config(
-    page_title="FDE Supply Chain Dispatch Console",
+    page_title="FrostLine Dispatch Console",
     page_icon="🧊",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -113,7 +114,7 @@ if app_mode == "🧊 Dispatch Console":
    
     # TAB 1: CHAT UI & AGENT EXECUTION
   
-    st.title("Cold-Chain Incident Control Dashboard")
+    st.title("FrostLine Incident Control Dashboard")
     st.caption("Production Data Engineering Pipeline • Real-Time Decision Optimization Platform")
 
     for entry in st.session_state.ui_messages:
@@ -248,7 +249,7 @@ elif app_mode == "🛡️ Security & Audit Logs":
                 admin_params = urllib.parse.quote_plus(
                     "DRIVER={ODBC Driver 18 for SQL Server};"
                     f"SERVER={db_host},{db_port};"
-                    "DATABASE=master;"
+                    f"DATABASE={db_name};"
                     f"UID={input_user};"
                     f"PWD={input_pass};"
                     "Encrypt=no;"

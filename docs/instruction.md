@@ -1,156 +1,157 @@
-# Phase 0
+# FrostLine Setup Guide
 
-## Ingesting data
+This guide configures the SQL data source, Pinecone SOP index, LangGraph agent, and Streamlit console.
 
-- Download the dataset from 'data\source\data.txt'
-- Create and EC2 instance > docker container > mcr.microsoft.com/mssql/server:2022-latest
-- Spin up the Legacy MSSQL Server
-```
-docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=FdeEnterprisePass123!" -p 1433:1433 --name legacy-mssql -d mcr.microsoft.com/mssql/server:2022-latest
+## Prerequisites
 
-# or multi-line in windows 
-docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=FdeEnterprisePass123!" ^
-   -p 1433:1433 --name legacy-mssql ^
-   -d mcr.microsoft.com/mssql/server:2022-latest
+- Python 3.12
+- Docker Desktop, or access to an existing SQL Server instance
+- Microsoft ODBC Driver 18 for SQL Server
+- A Pinecone API key
+- Ollama with `qwen2.5:7b` for local mode, or OpenAI/DeepSeek API credentials
+- VS Code with Microsoft's **SQL Server (mssql)** extension (recommended)
 
-# or multi-line unix
-docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=FdeEnterprisePass123!" \
-   -p 1433:1433 --name legacy-mssql \
-   -d mcr.microsoft.com/mssql/server:2022-latest
+Install the dependencies from the repository root:
 
-# or multi-line with volume inside EC2
-docker run -v mssql_data:/var/opt/mssql \
-  -e "ACCEPT_EULA=Y" \
-  -e "MSSQL_SA_PASSWORD=FdeEnterprisePass123!" \
-  -p 1433:1433 \
-  --name legacy-mssql \
-  -d mcr.microsoft.com/mssql/server:2022-latest
-
-```
-- install the req > pip install -r requirements.txt
-
-- python scripts\ingest_legacy_data.py
-
-## Connecting to the data 
-
-We need to query the database
-- Download : https://github.com/microsoft/azuredatastudio
-   - https://learn.microsoft.com/en-us/previous-versions/azure-data-studio/download-azure-data-studio?tabs=win-install%2Cwin-user-install%2Credhat-install%2Cwindows-uninstall%2Credhat-uninstall
-- The recommendation is to use VS code extension : "SQL Server (mssql)" by microsoft
-   - Click on icon that looks like server or refrigarator, not the one with cylinder 
-   - Add connection
-   - Fill the below :
-   ```
-   Profile Name: legacy-mssql
-   Server name*: localhost
-   Port: 1433
-   Trust server certificate: 🟩 Check this box / turn it ON (Crucial for Docker)
-   Authentication type*: SQL Login
-   User name*: sa
-   Password*: FdeEnterprisePass123!
-   Save Password: 🟩 Check this box
-   Database name: Type master (or leave it on "Select a database")
-   Encrypt: ⚠️ Change this from Mandatory to Optional (or False)
-   ```
-
-- CTRL + N
-- SQL
-- SELECT COUNT(*) AS total_rows FROM dbo.TBL_SC_FLEET_HIST_RAW;
-
-## instruction for Ec2 instance > datbase
-- Instance type : c7i-flex.large
-- storage : 30 gb
-- ubuntu (linux)
-- Security group > attach the security while creating ec2 instance
-- Launch instance
-- SSH using .pem file from your system
-- install the docker
-- 
-```
-docker run -v mssql_data:/var/opt/mssql \
-  -e "ACCEPT_EULA=Y" \
-  -e "MSSQL_SA_PASSWORD=FdeEnterprisePass123!" \
-  -p 1433:1433 \
-  --name legacy-mssql \
-  -d mcr.microsoft.com/mssql/server:2022-latest
-```
-- copy the ip address of the ec2 (public)
-
-# Phase 1
-
-## SOP Ingestion
-
-- https://app.pinecone.io/ > get api key
-- Use it in .env
-- run python scripts\ingest_sop_pinecone.py
-
-# Phase 2
-
-## Data Security
-
-- Click on file : scripts\setup_security_and_view.sql
-- VS-code will show you Start button directly on top else run like we were running the commands previously.
-- Once done, create a new connection now with Agent-Profile
-```
-* Profile Name: agent-fde-ro
-* Connection Group: Leave it on <Default>
-* Input type: Select Parameters (Do not click "Load from Connection String", "Browse Azure", or "Browse Fabric")
-* Server name*: localhost
-* Port: 1433
-* Trust server certificate: 🟩 Check this box / Turn it ON
-* Authentication type*: SQL Login
-* User name*: USR_FDE_RO
-* Password*: AgentPassword2026!
-* Save Password: 🟩 Check this box / Turn it ON
-* Database name: Type master (or click "Select a database" and select master)
-* Encrypt: Change this from Mandatory to Optional (or False)
+```powershell
+pip install -r requirements.txt
 ```
 
-Connect and test below commands :
+## 1. Configure `.env`
+
+Copy `.env.example` to `.env`, then set the values for your environment. Do not commit `.env` or add credentials to this guide.
+
+```dotenv
+SQL_SERVER_HOST=localhost
+SQL_SERVER_PORT=1433
+SQL_SERVER_DATABASE=ColdChainLogistics
+SQL_ADMIN_USER=sa
+SQL_ADMIN_PASSWORD=<admin-password>
+SQL_AGENT_USER=USR_FDE_RO
+SQL_AGENT_PASSWORD=<agent-password>
+
+PINECONE_API_KEY=<pinecone-api-key>
+Embeddings_model=LOCAL
+Local_Embedding_Model=BAAI/bge-m3
+Agent_11m=OLLAMA
 ```
--- TEST 1: This SHOULD work perfectly (Access to clean view)
+
+`Agent_11m` can be `OLLAMA` (default), `OPENAI`, or `DEEPSEEK`. Configure the relevant API key before selecting a cloud provider.
+
+## 2. Start SQL Server
+
+For local development, start SQL Server 2022 with Docker. Choose a strong `sa` password that satisfies SQL Server password policy.
+
+```powershell
+docker run -d --name legacy-mssql `
+  -e ACCEPT_EULA=Y `
+  -e MSSQL_SA_PASSWORD="<strong-sa-password>" `
+  -p 1433:1433 `
+  -v mssql_data:/var/opt/mssql `
+  mcr.microsoft.com/mssql/server:2022-latest
+```
+
+Connect as an administrator and create/select the **ColdChainLogistics** database. The application does not use `master` for its data, view, or audit log.
+
+## 3. Ingest logistics data
+
+The ingestion source is `data/raw/dynamic_supply_chain_logistics_dataset.csv`. It creates/replaces `dbo.TBL_SC_FLEET_HIST_RAW` in `ColdChainLogistics`.
+
+```powershell
+python scripts/ingest_legacy_data.py
+```
+
+Verify as an administrator:
+
+```sql
+SELECT COUNT(*) AS total_rows
+FROM dbo.TBL_SC_FLEET_HIST_RAW;
+```
+
+## 4. Create the agent security layer
+
+Open `scripts/setup_security_and_view.sql` while connected to **ColdChainLogistics** as an administrator.
+
+- Replace its example login password with a unique secret, or provision the login separately.
+- Do not rerun it after the schema, view, login, and user exist; it is not idempotent.
+
+It creates `FDE_VIEWS.VW_ACTIVE_FLEET`, creates `USR_FDE_RO`, grants `SELECT` on the view, and denies direct reads of the raw table.
+
+Test using the agent login:
+
+```sql
+-- Expected to succeed
 SELECT TOP 5 * FROM FDE_VIEWS.VW_ACTIVE_FLEET;
 
--- TEST 2: This SHOULD fail instantly (Access to raw legacy table is DENIED)
+-- Expected to fail
 SELECT TOP 5 * FROM dbo.TBL_SC_FLEET_HIST_RAW;
 ```
 
-## Phase 3
+## 5. Create the audit table
 
-run src\agent_tools.py
-run src\orchestrator.py
+Connected to **ColdChainLogistics** as an administrator, run:
 
-Step-1 : Pass below in the dispatcher >
-- Question-1 (The "Domino Effect" Test)
-```
-Find any active shipments near Los Angeles (Latitude ~33.8, Longitude ~-118.1). Check the local weather there, and tell me if the current cargo temperature violates the SOP for fresh perishables.
-```
-
-- Question-2 (The "Restraint" Test (No-Tool Routing))
-```
-I'm a new dispatcher on the night shift. Can you quickly explain the difference between a Tier 1 and Tier 2 escalation?
-```
-
-
-## Phase 4
-Go to VS-code > CTRL + N > 'click on plain-text' and use 'sql'
-
-Select the su user and write below :
-
+```sql
 CREATE TABLE FDE_VIEWS.AgentAuditLog (
     LogID INT IDENTITY(1,1) PRIMARY KEY,
     Timestamp DATETIME DEFAULT GETDATE(),
     SessionID VARCHAR(50),
     NodeExecuted VARCHAR(50),
     ToolName VARCHAR(100),
-    Content NVARCHAR(MAX) -- NVARCHAR to safely handle JSON strings and large LLM outputs
+    Content NVARCHAR(MAX)
 );
 
--- Grant the agent user permission to write only to this specific table
-```
 GRANT INSERT ON FDE_VIEWS.AgentAuditLog TO USR_FDE_RO;
 ```
 
-## Phase 5
-streamlit run src\ui.py
+If the grant says that the database user does not exist, run this once and repeat the grant:
 
+```sql
+CREATE USER USR_FDE_RO FOR LOGIN USR_FDE_RO;
+GRANT INSERT ON FDE_VIEWS.AgentAuditLog TO USR_FDE_RO;
+```
+
+Do not rerun `setup_security_and_view.sql` only to fix that mapping.
+
+## 6. Ingest SOP documents
+
+Place SOP documents in `policy/`; the current document is `policy/Cold_Chain_Incident_SOP_v2.md`.
+
+```powershell
+python scripts/ingest_sop_pinecone.py
+```
+
+The script uses `fde-sop-index-local` for `LOCAL` embeddings and `fde-sop-index-openai` for `OPENAI` embeddings.
+
+## 7. Run the application
+
+Optional checks:
+
+```powershell
+python src/agent_tools.py
+python src/orchestrator.py
+```
+
+Start the console:
+
+```powershell
+streamlit run src/ui.py
+```
+
+Example dispatch question:
+
+```text
+Find any active shipments near Los Angeles (Latitude ~33.8, Longitude ~-118.1). Check the local weather there, and tell me if the current cargo temperature violates the SOP for fresh perishables.
+```
+
+## 8. Verify audit logging
+
+After a question completes, query the audit table as an administrator:
+
+```sql
+SELECT TOP 20 *
+FROM FDE_VIEWS.AgentAuditLog
+ORDER BY LogID DESC;
+```
+
+You should see tool calls, tool outputs, and the final answer. If Streamlit prints `Audit Log Failed (Silent)`, verify the agent login, `INSERT` grant, and `SQL_SERVER_DATABASE=ColdChainLogistics`.

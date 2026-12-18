@@ -30,12 +30,12 @@ class AgentState(TypedDict):
 AGENT_LLM_SETTING = os.getenv("Agent_11m", "OLLAMA").strip().upper()
 
 if AGENT_LLM_SETTING == "OPENAI":
-    print("🤖 Brain Mode: Utilizing Cloud OpenAI Reasoner (gpt-4o)...")
+    print("Brain Mode: Utilizing Cloud OpenAI Reasoner (gpt-4o)...")
     from langchain_openai import ChatOpenAI
     llm = ChatOpenAI(model="gpt-4o", temperature=0)
 
 elif AGENT_LLM_SETTING == "DEEPSEEK":
-    print("🐳 Brain Mode: Utilizing Flagship DeepSeek Cloud Reasoner (deepseek-v4-pro)...")
+    print("Brain Mode: Utilizing DeepSeek Cloud Reasoner (deepseek-v4-pro)...")
     from langchain_openai import ChatOpenAI
     
     # Fully updated to match 2026 DeepSeek API parameters and endpoint contracts
@@ -52,7 +52,7 @@ elif AGENT_LLM_SETTING == "DEEPSEEK":
     )
 
 else:  # FALLBACK / DEFAULT RUNNER MODE
-    print("🤗 Brain Mode: Local Fallback Activated. Binding Local Ollama (qwen2.5:7b)...")
+    print("Brain Mode: Local Fallback Activated. Binding Local Ollama (qwen2.5:7b)...")
     from langchain_ollama import ChatOllama
     llm = ChatOllama(model="qwen2.5:7b", temperature=0, num_predict=1024)
 
@@ -65,7 +65,7 @@ def reasoning_node(state: AgentState):
     response = llm_with_tools.invoke(state["messages"])
     return {"messages": [response]}
 
-print("⚙️ Compiling LangGraph FDE Orchestrator...")
+print("Compiling LangGraph FDE Orchestrator...")
 graph_builder = StateGraph(AgentState)
 graph_builder.add_node("reasoner", reasoning_node)
 graph_builder.add_node("tools", ToolNode(fde_tools))
@@ -80,7 +80,7 @@ fde_agent = graph_builder.compile(checkpointer=MemorySaver())
 
 if __name__ == "__main__":
     print("\n" + "="*55)
-    print("🚀 FDE Supply Chain Orchestrator State Machine Online")
+    print("FrostLine Orchestrator State Machine Online")
     print(f"   Configured Execution: [LLM: {AGENT_LLM_SETTING}] -> [Embeddings: {os.getenv('Embeddings_model', 'LOCAL')}]")
     print("="*55 + "\n")
     
@@ -107,8 +107,8 @@ if __name__ == "__main__":
         for event in events:
             for node_name, node_state in event.items():
                 if node_name == "tools":
-                    print("   [System] 🔄 Retrieving external data elements via ToolNode...")
+                    print("   [System] Retrieving external data elements via ToolNode...")
                 elif node_name == "reasoner":
                     latest_msg = node_state["messages"][-1]
                     if latest_msg.content:
-                        print(f"\n🤖 FDE Agent:\n{latest_msg.content}")
+                    print(f"\nFrostLine Agent:\n{latest_msg.content}")
