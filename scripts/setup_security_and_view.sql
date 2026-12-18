@@ -1,11 +1,8 @@
--- ====================================================================
 -- FDE ENTERPRISE SECURITY & SEMANTIC LAYER SCRIPT
 -- Purpose: Protect the legacy DB from LLM hallucinations and mutations
--- ====================================================================
-
 -- 1. Create a dedicated schema for our clean AI views
 CREATE SCHEMA FDE_VIEWS;
-GO -- GO only works inside Microsoft terminal tools.
+GO  -- GO only works inside Microsoft terminal tools.
 
 -- 2. Create the Semantic View (Translating legacy junk to clean English)
 CREATE VIEW FDE_VIEWS.VW_ACTIVE_FLEET AS
@@ -23,7 +20,7 @@ FROM dbo.TBL_SC_FLEET_HIST_RAW;
 GO
 
 -- 3. Create a strict Read-Only Login and User for the AI Agent
-CREATE LOGIN USR_FDE_RO WITH PASSWORD = 'AgentPassword2026!';
+CREATE LOGIN USR_FDE_RO WITH PASSWORD = '#Wolf1760';
 CREATE USER USR_FDE_RO FOR LOGIN USR_FDE_RO;
 GO
 

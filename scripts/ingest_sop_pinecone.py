@@ -15,9 +15,8 @@ from langchain_core.documents import Document
 # Suppress the Windows symlink warning noise completely
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "true"
 
-# ==========================================
 # 1. PATH RESOLUTION & SETUP
-# ==========================================
+
 script_dir = Path(__file__).resolve().parent
 project_root = script_dir.parent 
 load_dotenv(project_root / ".env")
@@ -40,9 +39,8 @@ if HASH_CACHE_FILE.exists():
     except Exception:
         hash_cache = {}
 
-# ==========================================
 # 2. DYNAMIC ENVIRONMENT ROUTING
-# ==========================================
+
 EMBEDDINGS_MODEL_SETTING = os.getenv("Embeddings_model", "LOCAL").strip().upper()
 
 if EMBEDDINGS_MODEL_SETTING == "OPENAI":
@@ -63,9 +61,8 @@ else:
     INDEX_NAME = "fde-sop-index-local"   # Isolated Local Model Index
     TARGET_DIMENSION = 1024              # Standard width for BGE-M3
 
-# ==========================================
 # 3. PINECONE PROVISIONING
-# ==========================================
+
 print(f"Connecting to Pinecone Index Target: [{INDEX_NAME}]...")
 pc = Pinecone(api_key=PINECONE_API_KEY)
 
@@ -91,9 +88,9 @@ if INDEX_NAME not in existing_indexes:
 index_client = pc.Index(INDEX_NAME)
 vector_store = PineconeVectorStore(index_name=INDEX_NAME, embedding=embeddings)
 
-# ==========================================
+
 # 4. ROBUST POLYMORPHIC PARSER
-# ==========================================
+
 def parse_and_chunk_document(doc_path: Path) -> list[Document]:
     ext = doc_path.suffix.lower()
     raw_chunks: list[Document] = []
@@ -156,9 +153,8 @@ def parse_and_chunk_document(doc_path: Path) -> list[Document]:
             
     return valid_chunks
 
-# ==========================================
 # 5. INCREMENTAL PIPELINE WITH BATCHING
-# ==========================================
+
 policy_dir = project_root / "policy"
 target_patterns = ["*.md", "*.txt", "*.pdf", "*.csv", "*.xlsx"]
 current_files = {}
@@ -226,9 +222,9 @@ for file_name, file_path in current_files.items():
         print(f"❌ Error during ingestion of {file_name}: {e}")
         updated_cache.pop(file_name, None)
 
-# ==========================================
+
 # 6. SYNC HASH CACHE
-# ==========================================
+
 if cache_modified:
     with open(HASH_CACHE_FILE, "w") as f:
         json.dump(updated_cache, f, indent=4)
